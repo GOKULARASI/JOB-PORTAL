@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Portal - Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2>AdminPanel</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="admin.html" class="nav-item active">⚙️ System Overview</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+            <h2>Admin Dashboard</h2>
+            <div class="user-info">
+                <button id="themeToggle" class="btn btn-secondary btn-sm">🌙</button>
+                <span id="userNameDisplay" style="font-weight: 500;">Admin</span>
+                <a href="#" id="logoutBtn" class="btn btn-danger btn-sm">Logout</a>
+            </div>
+        </header>
+
+        <!-- Dashboard Content -->
+        <div class="dashboard-content">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👤</div>
+                    <div class="stat-details">
+                        <h3>Total Users</h3>
+                        <p id="totalUsersCount">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏢</div>
+                    <div class="stat-details">
+                        <h3>Total Recruiters</h3>
+                        <p id="totalRecruitersCount">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💼</div>
+                    <div class="stat-details">
+                        <h3>Total Jobs</h3>
+                        <p id="totalJobsCount">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <h3>Manage Users</h3>
+            </div>
+            
+            <div class="table-responsive">
+                <table id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="script.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        checkAuth('admin');
+        setupDashboard();
+        
+        let users = JSON.parse(localStorage.getItem('users') || '[]');
+        let jobs = JSON.parse(localStorage.getItem('jobs') || '[]');
+
+        const renderAdminData = () => {
+            const seekers = users.filter(u => u.role === 'seeker');
+            const recruiters = users.filter(u => u.role === 'recruiter');
+            
+            document.getElementById('totalUsersCount').textContent = seekers.length;
+            document.getElementById('totalRecruitersCount').textContent = recruiters.length;
+            document.getElementById('totalJobsCount').textContent = jobs.length;
+
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+            
+            users.forEach(u => {
+                if(u.role === 'admin') return; // Don't list admin for deletion easily
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${u.name}</td>
+                    <td>${u.email}</td>
+                    <td><span class="tag">${u.role}</span></td>
+                    <td>
+                        <button class="btn btn-danger btn-sm delete-user-btn" data-id="${u.id}">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.querySelectorAll('.delete-user-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    if (confirm('Are you sure you want to delete this user? All their data will be removed.')) {
+                        const id = e.target.getAttribute('data-id');
+                        
+                        const userObj = users.find(u => u.id === id);
+                        
+                        // Remove user
+                        users = users.filter(u => u.id !== id);
+                        localStorage.setItem('users', JSON.stringify(users));
+                        
+                        if (userObj && userObj.role === 'recruiter') {
+                            jobs = jobs.filter(j => j.recruiterId !== id);
+                            localStorage.setItem('jobs', JSON.stringify(jobs));
+                        }
+
+                        renderAdminData();
+                    }
+                });
+            });
+        };
+
+        renderAdminData();
+    });
+</script>
+
+</body>
+</html>

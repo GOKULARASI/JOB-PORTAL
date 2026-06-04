@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Portal - Seeker Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h2>JobPortal</h2>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="jobs.html" class="nav-item active">🔍 Find Jobs</a>
+            <a href="profile.html" class="nav-item">👤 My Profile</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+            <h2>Dashboard</h2>
+            <div class="user-info">
+                <button id="themeToggle" class="btn btn-secondary btn-sm">🌙</button>
+                <span id="userNameDisplay" style="font-weight: 500;">User Name</span>
+                <a href="#" id="logoutBtn" class="btn btn-danger btn-sm">Logout</a>
+            </div>
+        </header>
+
+        <!-- Dashboard Content -->
+        <div class="dashboard-content">
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">💼</div>
+                    <div class="stat-details">
+                        <h3>Available Jobs</h3>
+                        <p id="totalJobsCount">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📝</div>
+                    <div class="stat-details">
+                        <h3>My Applications</h3>
+                        <p id="myApplicationsCount">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="search-container">
+                <input type="text" id="searchInput" class="search-input" placeholder="Search by title, company, or location...">
+                <select id="categoryFilter" class="search-input" style="max-width: 200px;">
+                    <option value="">All Categories</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Design">Design</option>
+                    <option value="Marketing">Marketing</option>
+                </select>
+                <select id="typeFilter" class="search-input" style="max-width: 200px;">
+                    <option value="">All Types</option>
+                    <option value="Full-time">Full-time</option>
+                    <option value="Part-time">Part-time</option>
+                    <option value="Contract">Contract</option>
+                </select>
+            </div>
+
+            <!-- Job Grid -->
+            <div class="jobs-grid" id="jobsContainer">
+                <!-- Jobs will be rendered here dynamically -->
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Job Details Modal -->
+<div class="modal" id="jobModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalJobTitle">Job Title</h2>
+            <span class="close-modal" id="closeModal">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p><strong>Company:</strong> <span id="modalJobCompany"></span></p>
+            <p><strong>Location:</strong> <span id="modalJobLocation"></span></p>
+            <p><strong>Type:</strong> <span id="modalJobType"></span></p>
+            <p><strong>Category:</strong> <span id="modalJobCategory"></span></p>
+            <h3 style="margin-top: 20px; margin-bottom: 10px;">Description</h3>
+            <p id="modalJobDescription" style="color: var(--text-muted); line-height: 1.6;"></p>
+            
+            <div class="job-actions" style="margin-top: 25px; border: none; padding: 0;">
+                <button class="btn btn-primary" id="applyBtn">Apply Now</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        checkAuth('seeker');
+        setupDashboard();
+        
+        const user = getCurrentUser();
+        const jobs = JSON.parse(localStorage.getItem('jobs') || '[]');
+        const applications = JSON.parse(localStorage.getItem('applications') || '[]');
+        
+        // Update Stats
+        document.getElementById('totalJobsCount').textContent = jobs.length;
+        const myApps = applications.filter(a => a.userId === user.id);
+        document.getElementById('myApplicationsCount').textContent = myApps.length;
+
+        // Render Jobs
+        const renderJobs = (filteredJobs) => {
+            const container = document.getElementById('jobsContainer');
+            container.innerHTML = '';
+            
+            if (filteredJobs.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted); grid-column: 1/-1;">No jobs found matching your criteria.</p>';
+                return;
+            }
+
+            filteredJobs.forEach(job => {
+                const card = document.createElement('div');
+                card.className = 'job-card';
+                card.innerHTML = `
+                    <div class="job-header">
+                        <div>
+                            <div class="job-title">${job.title}</div>
+                            <div class="job-company">${job.company} • ${job.location}</div>
+                        </div>
+                    </div>
+                    <div class="job-tags">
+                        <span class="tag">${job.type}</span>
+                        <span class="tag">${job.category}</span>
+                    </div>
+                    <div class="job-actions">
+                        <button class="btn btn-secondary view-details-btn" data-id="${job.id}">View Details</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            // Attach event listeners for details
+            document.querySelectorAll('.view-details-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const jobId = e.target.getAttribute('data-id');
+                    openJobModal(jobId);
+                });
+            });
+        };
+
+        // Initial Render
+        renderJobs(jobs);
+
+        // Search and Filter logic
+        const searchInput = document.getElementById('searchInput');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const typeFilter = document.getElementById('typeFilter');
+
+        const filterJobs = () => {
+            const term = searchInput.value.toLowerCase();
+            const category = categoryFilter.value;
+            const type = typeFilter.value;
+
+            const filtered = jobs.filter(job => {
+                const matchSearch = job.title.toLowerCase().includes(term) || 
+                                  job.company.toLowerCase().includes(term) || 
+                                  job.location.toLowerCase().includes(term);
+                const matchCategory = category === '' || job.category === category;
+                const matchType = type === '' || job.type === type;
+                
+                return matchSearch && matchCategory && matchType;
+            });
+
+            renderJobs(filtered);
+        };
+
+        searchInput.addEventListener('input', filterJobs);
+        categoryFilter.addEventListener('change', filterJobs);
+        typeFilter.addEventListener('change', filterJobs);
+
+        // Modal Logic
+        const modal = document.getElementById('jobModal');
+        const closeModal = document.getElementById('closeModal');
+        let currentJobId = null;
+
+        const openJobModal = (jobId) => {
+            const job = jobs.find(j => j.id === jobId);
+            if (job) {
+                currentJobId = job.id;
+                document.getElementById('modalJobTitle').textContent = job.title;
+                document.getElementById('modalJobCompany').textContent = job.company;
+                document.getElementById('modalJobLocation').textContent = job.location;
+                document.getElementById('modalJobType').textContent = job.type;
+                document.getElementById('modalJobCategory').textContent = job.category;
+                document.getElementById('modalJobDescription').textContent = job.description;
+                
+                // Check if already applied
+                const hasApplied = applications.some(a => a.userId === user.id && a.jobId === job.id);
+                const applyBtn = document.getElementById('applyBtn');
+                if (hasApplied) {
+                    applyBtn.textContent = 'Already Applied';
+                    applyBtn.disabled = true;
+                    applyBtn.classList.replace('btn-primary', 'btn-secondary');
+                } else {
+                    applyBtn.textContent = 'Apply Now';
+                    applyBtn.disabled = false;
+                    applyBtn.classList.replace('btn-secondary', 'btn-primary');
+                }
+                
+                modal.classList.add('active');
+            }
+        };
+
+        closeModal.addEventListener('click', () => {
+            modal.classList.remove('active');
+        });
+
+        // Apply Logic
+        document.getElementById('applyBtn').addEventListener('click', () => {
+            if (currentJobId) {
+                const apps = JSON.parse(localStorage.getItem('applications') || '[]');
+                apps.push({
+                    id: 'app-' + Date.now(),
+                    userId: user.id,
+                    jobId: currentJobId,
+                    appliedAt: new Date().toISOString(),
+                    status: 'Pending'
+                });
+                localStorage.setItem('applications', JSON.stringify(apps));
+                alert('Successfully applied to the job!');
+                modal.classList.remove('active');
+                
+                // Update stats locally
+                document.getElementById('myApplicationsCount').textContent = apps.filter(a => a.userId === user.id).length;
+            }
+        });
+    });
+</script>
+
+</body>
+</html>

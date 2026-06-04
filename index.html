@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Portal - Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="auth-page">
+
+    <div class="auth-card" id="loginCard">
+        <h2>Welcome to Job Portal</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="loginEmail">Email Address</label>
+                <input type="email" id="loginEmail" class="form-control" required placeholder="name@example.com">
+            </div>
+            <div class="form-group">
+                <label for="loginPassword">Password</label>
+                <input type="password" id="loginPassword" class="form-control" required placeholder="••••••••">
+                <span class="password-toggle" id="toggleLoginPassword">👁️</span>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">Sign In</button>
+        </form>
+        <div class="toggle-forms">
+            Don't have an account? <a href="#" id="showSignup">Sign up here</a>
+        </div>
+    </div>
+
+    <div class="auth-card hidden" id="signupCard">
+        <h2>Create Account</h2>
+        <form id="signupForm">
+            <div class="form-group">
+                <label for="signupName">Full Name</label>
+                <input type="text" id="signupName" class="form-control" required placeholder="John Doe">
+            </div>
+            <div class="form-group">
+                <label for="signupEmail">Email Address</label>
+                <input type="email" id="signupEmail" class="form-control" required placeholder="name@example.com">
+            </div>
+            <div class="form-group">
+                <label for="signupRole">I am a...</label>
+                <select id="signupRole" class="form-control" required>
+                    <option value="seeker">Job Seeker</option>
+                    <option value="recruiter">Recruiter</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="signupPassword">Password</label>
+                <input type="password" id="signupPassword" class="form-control" required placeholder="••••••••">
+                <span class="password-toggle" id="toggleSignupPassword">👁️</span>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">Create Account</button>
+        </form>
+        <div class="toggle-forms">
+            Already have an account? <a href="#" id="showLogin">Sign in</a>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const user = getCurrentUser();
+            if (user) {
+                if (user.role === 'seeker') window.location.href = 'jobs.html';
+                else if (user.role === 'recruiter') window.location.href = 'recruiter.html';
+                else if (user.role === 'admin') window.location.href = 'admin.html';
+            }
+
+            const loginCard = document.getElementById('loginCard');
+            const signupCard = document.getElementById('signupCard');
+            const showSignup = document.getElementById('showSignup');
+            const showLogin = document.getElementById('showLogin');
+
+            showSignup.addEventListener('click', (e) => {
+                e.preventDefault();
+                loginCard.classList.add('hidden');
+                signupCard.classList.remove('hidden');
+            });
+
+            showLogin.addEventListener('click', (e) => {
+                e.preventDefault();
+                signupCard.classList.add('hidden');
+                loginCard.classList.remove('hidden');
+            });
+
+            // Password Toggles
+            document.getElementById('toggleLoginPassword').addEventListener('click', () => {
+                togglePasswordVisibility('loginPassword', 'toggleLoginPassword');
+            });
+            document.getElementById('toggleSignupPassword').addEventListener('click', () => {
+                togglePasswordVisibility('signupPassword', 'toggleSignupPassword');
+            });
+
+            // Login Logic
+            document.getElementById('loginForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const email = document.getElementById('loginEmail').value;
+                const password = document.getElementById('loginPassword').value;
+
+                const users = JSON.parse(localStorage.getItem('users') || '[]');
+                const foundUser = users.find(u => u.email === email && u.password === password);
+
+                if (foundUser) {
+                    localStorage.setItem('currentUser', JSON.stringify(foundUser));
+                    if (foundUser.role === 'seeker') window.location.href = 'jobs.html';
+                    else if (foundUser.role === 'recruiter') window.location.href = 'recruiter.html';
+                    else if (foundUser.role === 'admin') window.location.href = 'admin.html';
+                } else {
+                    alert('Invalid credentials. Please try again.');
+                }
+            });
+
+            // Signup Logic
+            document.getElementById('signupForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('signupName').value;
+                const email = document.getElementById('signupEmail').value;
+                const role = document.getElementById('signupRole').value;
+                const password = document.getElementById('signupPassword').value;
+
+                if (password.length < 6) {
+                    alert('Password must be at least 6 characters.');
+                    return;
+                }
+
+                const users = JSON.parse(localStorage.getItem('users') || '[]');
+                if (users.find(u => u.email === email)) {
+                    alert('Email already registered.');
+                    return;
+                }
+
+                const newUser = {
+                    id: role + '-' + Date.now(),
+                    name,
+                    email,
+                    role,
+                    password
+                };
+
+                users.push(newUser);
+                localStorage.setItem('users', JSON.stringify(users));
+
+                // Auto login
+                localStorage.setItem('currentUser', JSON.stringify(newUser));
+                if (newUser.role === 'seeker') window.location.href = 'jobs.html';
+                else if (newUser.role === 'recruiter') window.location.href = 'recruiter.html';
+            });
+        });
+    </script>
+</body>
+
+</html>
